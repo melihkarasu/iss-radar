@@ -1,3 +1,13 @@
+/* Standalone Runtime Shim (iss-radar) — zero-backend, zero-login, localStorage-only via VibeRuntime */
+window.__VIBE_STANDALONE__ = true;
+window.__VIBE_APP_ID__ = "iss-radar";
+if (typeof window.isLoggedIn !== 'function') window.isLoggedIn = function () { return false; };
+if (typeof window.getCurrentUser !== 'function') window.getCurrentUser = function () { return null; };
+if (typeof window.syncAppUserData !== 'function') window.syncAppUserData = async function () { return null; };
+if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async function (aid, k, v) {
+  return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
+};
+
 let map = null;
         let issMarker = null;
         let issPath = [];
@@ -21,7 +31,7 @@ let map = null;
 
           // Özel ISS İkonu
           const issIcon = L.divIcon({
-            html: '<div style="font-size: 26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); transform: translate(-13px, -13px);">🛰️</div>',
+            html: '<div style="font-size: 26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); transform: translate(-13px, -13px);"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>',
             className: 'custom-iss-icon',
             iconSize: [26, 26]
           });
@@ -32,21 +42,9 @@ let map = null;
 
         async function fetchIssPosition() {
           try {
-            // Standalone: wheretheiss.at doğrudan (CORS-açık) + istemci taraflı normalize
-            const res = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
-            if (!res.ok) throw new Error('ISS verisi alınamadı');
-            const raw = await res.json();
-            const data = {
-              success: true,
-              name: 'International Space Station (ISS)',
-              latitude: raw.latitude,
-              longitude: raw.longitude,
-              altitude: Math.round(raw.altitude * 10) / 10,
-              velocity: Math.round(raw.velocity),
-              visibility: raw.visibility,
-              footprint: Math.round(raw.footprint),
-              timestamp: raw.timestamp
-            };
+            const res = await fetch('/api/iss/now');
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error || 'Veri alınamadı');
 
             const lat = data.latitude;
             const lon = data.longitude;
